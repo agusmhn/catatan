@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="./manifest.json">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <title>Catatan Si Aa V2.6</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -501,7 +501,7 @@
   function addFinance(btn){
     const d={type:document.getElementById('financeType').value,description:document.getElementById('financeDesc').value,amount:document.getElementById('financeAmount').value,date:document.getElementById('financeDate').value,category:document.getElementById('financeCategory').value};
     if(!d.description.trim()||!d.amount||!d.date){toast('Lengkapi data transaksi.');return;}
-    if(!gasAvailable()){toast('Buka melalui URL Web App Apps Script.');return;}
+    // PWA di GitHub Pages menggunakan Cloudflare Worker melalui callServer().
     const isEdit=!!financeEditingId;
     setSaveButton(btn,'saving',isEdit?'Memperbarui...':'Menyimpan...');
     const done=()=>{
