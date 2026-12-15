@@ -178,7 +178,16 @@
     @media(max-width:520px){.theme-modal{padding:10px;align-items:center}.theme-box{max-height:calc(100dvh - 20px);padding:16px;border-radius:18px}.theme-grid{gap:8px}.theme-choice{padding:10px;min-height:82px}}
 
 
-  </style>
+  
+    /* Layout safety: prevent long dashboard values and labels from escaping cards */
+    .stats .stat{min-width:0;overflow:hidden;box-sizing:border-box}
+    .stats .stat>div:last-child{min-width:0;flex:1 1 auto;max-width:100%}
+    .stats .stat b{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.18;font-size:clamp(14px,1.35vw,22px)}
+    .stats .stat small{display:block;max-width:100%;overflow-wrap:anywhere}
+    #totalBalance{font-size:clamp(13px,1.18vw,19px)!important;letter-spacing:-.035em;overflow-wrap:anywhere;word-break:break-word}
+    @media(max-width:900px){.stats .stat b{font-size:clamp(13px,2.2vw,18px)}#totalBalance{font-size:clamp(12px,1.9vw,16px)!important}}
+    @media(max-width:600px){.stats .stat{min-width:0}.stats .stat>div:last-child{min-width:0}#totalBalance{font-size:13px!important}}
+</style>
 </head>
 <body>
 <div class="app">
