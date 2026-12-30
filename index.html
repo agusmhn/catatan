@@ -609,10 +609,29 @@
   if ('serviceWorker' in navigator) { window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('PWA service worker:',err))); }
 
   let financePro={accounts:[],transactions:[],goals:[],debts:[],budgets:[],installments:[]};
-  function fpLoad(){callServer('getFinanceProData',[],d=>{financePro=d||financePro;fpRender();},()=>{document.getElementById('fpTransactions').innerHTML='<div class="empty">Gagal memuat Keuangan Si Aa Pro. Coba sinkronkan.</div>';});}
-  function fpRender(){const a=financePro.accounts||[],t=financePro.transactions||[],g=financePro.goals||[],deb=financePro.debts||[];const inc=t.filter(x=>x.type==='Pemasukan').reduce((s,x)=>s+Number(x.amount||0),0),out=t.filter(x=>x.type==='Pengeluaran').reduce((s,x)=>s+Number(x.amount||0),0);document.getElementById('fpIncome').textContent=money(inc);document.getElementById('fpExpense').textContent=money(out);document.getElementById('fpBalance').textContent=money(inc-out);
-    const sel=document.getElementById('fpAccount');sel.innerHTML=a.length?a.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''):'<option value="">Belum ada rekening</option>';
-    document.getElementById('fpAccountList').innerHTML=a.length?a.map(x=>`<article class="module-item"><h4>🏦 ${esc(x.name)}</h4><small>${esc(x.type)} · Saldo awal ${money(x.openingBalance)}</small></article>`).join(''):'<div class="empty">Belum ada rekening. Tambahkan rekening pertama.</div>';
+  let fpLoadSequence=0;
+  function fpLoad(){
+    const seq=++fpLoadSequence;
+    callServer('getFinanceProData',[],d=>{
+      // Jangan pernah mengganti data layar dengan respons yang bentuknya tidak lengkap.
+      if(seq!==fpLoadSequence)return;
+      if(!d||!Array.isArray(d.accounts)||!Array.isArray(d.transactions)){
+        console.error('Respons Keuangan Pro tidak lengkap:',d);
+        toast('Data Keuangan Pro belum terbaca lengkap. Data tersimpan tidak dihapus.');
+        return;
+      }
+      financePro={accounts:d.accounts,transactions:d.transactions,goals:Array.isArray(d.goals)?d.goals:[],debts:Array.isArray(d.debts)?d.debts:[],budgets:Array.isArray(d.budgets)?d.budgets:[],installments:Array.isArray(d.installments)?d.installments:[],spreadsheetUrl:d.spreadsheetUrl||''};
+      console.info('Keuangan Pro dimuat:',d.counts||{accounts:d.accounts.length,transactions:d.transactions.length});
+      fpRender();
+    },err=>{
+      if(seq!==fpLoadSequence)return;
+      console.error('Gagal memuat Keuangan Pro:',err);
+      document.getElementById('fpTransactions').innerHTML='<div class="empty">Gagal membaca database Pro. Data di Spreadsheet tetap aman. Coba buka kembali menu ini.</div>';
+    });
+  }
+  function fpRender(){const a=financePro.accounts||[],t=financePro.transactions||[],g=financePro.goals||[],deb=financePro.debts||[];const inc=t.filter(x=>x.type==='Pemasukan').reduce((s,x)=>s+Number(x.amount||0),0),out=t.filter(x=>x.type==='Pengeluaran').reduce((s,x)=>s+Number(x.amount||0),0);const opening=a.reduce((s,x)=>s+Number(x.openingBalance||0),0);document.getElementById('fpIncome').textContent=money(inc);document.getElementById('fpExpense').textContent=money(out);document.getElementById('fpBalance').textContent=money(opening+inc-out);
+    const sel=document.getElementById('fpAccount');const previous=sel.value;sel.innerHTML=a.length?a.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''):'<option value="">Belum ada rekening</option>';if(a.some(x=>String(x.id)===String(previous)))sel.value=previous;
+    document.getElementById('fpAccountList').innerHTML=a.length?a.map(x=>{const tx=t.filter(y=>String(y.accountId)===String(x.id));const net=tx.reduce((s,y)=>s+(y.type==='Pemasukan'?1:-1)*Number(y.amount||0),0);return `<article class="module-item"><h4>🏦 ${esc(x.name)}</h4><small>${esc(x.type)} · Saldo awal ${money(x.openingBalance)} · Saldo sekarang ${money(Number(x.openingBalance||0)+net)}</small></article>`;}).join(''):'<div class="empty">Belum ada rekening. Tambahkan rekening pertama.</div>';
     document.getElementById('fpTransactions').innerHTML=t.length?t.slice().reverse().map(x=>`<article class="module-item"><h4>${x.type==='Pemasukan'?'📈':'📉'} ${esc(x.description)}</h4><div class="module-total">${money(x.amount)}</div><small>${esc(x.date)} · ${esc(x.category||'Umum')} · ${esc(x.accountName||'')}</small><div class="module-actions"><button class="delete" onclick="fpDelete('transaction','${esc(x.id)}')">Hapus</button></div></article>`).join(''):'<div class="empty">Belum ada transaksi.</div>';
     document.getElementById('fpGoals').innerHTML=g.length?g.map(x=>`<article class="module-item"><h4>🎯 ${esc(x.name)}</h4><p>${money(x.currentAmount)} / ${money(x.targetAmount)} · ${x.targetAmount?Math.min(100,Math.round(x.currentAmount/x.targetAmount*100)):0}%</p><small>Target: ${esc(x.targetDate||'-')}</small></article>`).join(''):'<div class="empty">Belum ada target tabungan.</div>';
     document.getElementById('fpDebts').innerHTML=deb.length?deb.map(x=>`<article class="module-item"><h4>${x.type==='Hutang'?'🔻':'🔺'} ${esc(x.person)} · ${esc(x.type)}</h4><p>${esc(x.description)} · ${money(x.amount)}</p><small>Jatuh tempo: ${esc(x.dueDate||'-')}</small></article>`).join(''):'<div class="empty">Belum ada catatan hutang/piutang.</div>';
