@@ -265,6 +265,10 @@
   </section></section>
   <section id="financeproView" class="module-view"><section class="panel"><div class="panel-head"><div><h3>✨ Keuangan Si Aa Pro</h3><div class="muted">Database terpisah · Catatan keuangan lama tetap aman</div></div><a class="btn secondary small" id="financeProSheetLink" href="#" target="_blank" rel="noopener" style="display:none">📄 Buka Spreadsheet</a></div>
     <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr))"><div class="stat"><div class="stat-icon">📈</div><div><b id="fpIncome">Rp0</b><small>Total pemasukan</small></div></div><div class="stat"><div class="stat-icon">📉</div><div><b id="fpExpense">Rp0</b><small>Total pengeluaran</small></div></div><div class="stat"><div class="stat-icon">💳</div><div><b id="fpBalance">Rp0</b><small>Saldo bersih</small></div></div></div>
+    <div class="module-grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
+      <article class="panel" style="padding:16px"><h4 style="margin:0 0 8px">📊 Arus kas 6 bulan terakhir</h4><div class="muted" style="font-size:12px;margin-bottom:12px">Perbandingan pemasukan dan pengeluaran</div><div id="fpMonthlyChart" aria-label="Grafik arus kas bulanan"></div><div class="muted" style="font-size:12px;margin-top:10px">🟦 Pemasukan &nbsp; 🟥 Pengeluaran</div></article>
+      <article class="panel" style="padding:16px"><h4 style="margin:0 0 8px">🧾 Pengeluaran per kategori</h4><div class="muted" style="font-size:12px;margin-bottom:12px">Kategori dengan pengeluaran terbesar</div><div id="fpCategoryChart" aria-label="Grafik pengeluaran per kategori"></div></article>
+    </div>
     <h4>＋ Catat transaksi</h4><div class="module-form"><select class="field" id="fpType"><option value="Pemasukan">Pemasukan</option><option value="Pengeluaran">Pengeluaran</option></select><select class="field" id="fpAccount"></select><input class="field" id="fpDesc" placeholder="Keterangan transaksi *"><input class="field" id="fpAmount" type="number" min="1" placeholder="Jumlah rupiah *"><input class="field" id="fpDate" type="date"><input class="field" id="fpCategory" placeholder="Kategori"><button class="btn" id="fpSaveBtn" onclick="fpSaveTransaction()">Simpan transaksi</button><button class="btn secondary" id="fpCancelBtn" style="display:none" onclick="fpCancelEdit()">Batal edit</button></div>
     <h4 style="margin-top:22px">🏦 Rekening / Dompet</h4><div class="module-form"><input class="field" id="fpAccountName" placeholder="Nama rekening/dompet"><select class="field" id="fpAccountType"><option>Bank</option><option>Tunai</option><option>E-Wallet</option><option>Lainnya</option></select><input class="field" id="fpOpening" type="number" min="0" placeholder="Saldo awal"><button class="btn secondary" onclick="fpSaveAccount()">Tambah rekening</button></div><div id="fpAccountList" class="module-grid"></div>
     <h4 style="margin-top:22px">📋 Riwayat transaksi</h4><div class="muted" id="fpAccountScope" style="margin:6px 0 12px">Menampilkan semua rekening</div><button class="btn secondary small" id="fpAllAccountsBtn" onclick="fpSelectAccount('')" style="margin-bottom:12px">Tampilkan semua rekening</button> <button class="btn small" onclick="fpPrintTransactions()" style="margin-bottom:12px">🖨️ Cetak Laporan Riwayat</button><div id="fpTransactions" class="module-grid"><div class="empty">Memuat data...</div></div>
@@ -629,6 +633,35 @@
       document.getElementById('fpTransactions').innerHTML='<div class="empty">Gagal membaca database Pro. Data di Spreadsheet tetap aman. Coba buka kembali menu ini.</div>';
     });
   }
+
+  function fpRenderCharts(transactions){
+    const monthlyEl=document.getElementById('fpMonthlyChart');
+    const categoryEl=document.getElementById('fpCategoryChart');
+    if(!monthlyEl||!categoryEl)return;
+    const now=new Date();
+    const months=[];
+    for(let i=5;i>=0;i--){
+      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
+      const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      months.push({key,label:d.toLocaleDateString('id-ID',{month:'short'}),income:0,expense:0});
+    }
+    const monthMap={};months.forEach(m=>monthMap[m.key]=m);
+    (transactions||[]).forEach(x=>{
+      const date=String(x.date||'').slice(0,7),m=monthMap[date],amount=Number(x.amount)||0;
+      if(m&&x.type==='Pemasukan')m.income+=amount;
+      if(m&&x.type==='Pengeluaran')m.expense+=amount;
+    });
+    const maxMonth=Math.max(1,...months.flatMap(m=>[m.income,m.expense]));
+    monthlyEl.innerHTML='<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end">'+months.map(m=>{
+      const ih=Math.max(2,Math.round(m.income/maxMonth*112)),eh=Math.max(2,Math.round(m.expense/maxMonth*112));
+      return `<div style="min-width:0;text-align:center"><div style="height:120px;display:flex;align-items:end;justify-content:center;gap:4px;border-bottom:1px solid var(--border,#ddd);padding:0 2px"><div title="Pemasukan ${money(m.income)}" style="height:${ih}px;flex:1;max-width:22px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#38bdf8,#2563eb)"></div><div title="Pengeluaran ${money(m.expense)}" style="height:${eh}px;flex:1;max-width:22px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,#fb7185,#e11d48)"></div></div><small style="display:block;margin-top:6px;font-size:11px">${m.label}</small></div>`;
+    }).join('')+'</div>';
+    const cats={};
+    (transactions||[]).filter(x=>x.type==='Pengeluaran').forEach(x=>{const k=String(x.category||'Umum');cats[k]=(cats[k]||0)+(Number(x.amount)||0);});
+    const rows=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,6),maxCat=Math.max(1,...rows.map(x=>x[1]));
+    categoryEl.innerHTML=rows.length?rows.map(([name,value])=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:5px"><b>${esc(name)}</b><span>${money(value)}</span></div><div style="height:10px;background:var(--surface-2,#eef2ff);border-radius:99px;overflow:hidden"><div style="height:100%;width:${Math.max(2,value/maxCat*100)}%;background:linear-gradient(90deg,#a78bfa,#ec4899);border-radius:99px"></div></div></div>`).join(''):'<div class="empty">Belum ada data pengeluaran.</div>';
+  }
+
   function fpRender(){
     const a=financePro.accounts||[],allT=financePro.transactions||[],g=financePro.goals||[],deb=financePro.debts||[];
     if(fpSelectedAccountId&&!a.some(x=>String(x.id)===String(fpSelectedAccountId)))fpSelectedAccountId='';
@@ -640,6 +673,7 @@
     document.getElementById('fpIncome').textContent=money(inc);
     document.getElementById('fpExpense').textContent=money(out);
     document.getElementById('fpBalance').textContent=money(opening+inc-out);
+    fpRenderCharts(t);
     const scope=document.getElementById('fpAccountScope');
     scope.textContent=selected?`Ringkasan dan riwayat rekening: ${selected.name}`:'Ringkasan gabungan semua rekening';
     document.getElementById('fpAllAccountsBtn').style.display=fpSelectedAccountId?'inline-flex':'none';
